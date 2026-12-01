@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>折纸邮差</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --card: #f6efdc; --card-2: #ece2c8; --ink: #33261e; --ink-2: #7a6250; --green: #2f7d5b; --red: #cf4a3a; --blue: #3f6aa8; --kraft: #c9a56a; --edge: #6b4a32; --shadow: rgba(70, 40, 20, .28); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #d8d0b4; color: var(--ink); font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "WenQuanYi Zen Hei", Georgia, serif; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; touch-action: none; }
+  /* paper cards: cream stock, a thin dark cut edge, a pale lit lip top-left, a short soft shadow */
+  .paper { background: var(--card); border: 1.5px solid var(--edge); border-radius: 6px;
+           box-shadow: inset 1.5px 1.5px 0 rgba(255,250,236,.9), 3px 4px 0 -1px var(--card-2), 3px 4px 0 0 rgba(107,74,50,.6), 6px 10px 18px var(--shadow); }
+  .airmail { background-image: repeating-linear-gradient(-45deg, var(--red) 0 10px, var(--card) 10px 20px, var(--blue) 20px 30px, var(--card) 30px 40px); }
+  .fold { transform-origin: 50% 0; transition: transform .5s cubic-bezier(.3,1.6,.5,1), opacity .25s; }
+  .fold.down { transform: perspective(700px) rotateX(-92deg); opacity: 0; pointer-events: none; transition: transform .3s ease-in, opacity .3s .1s; }
+  /* the letter in hand: an envelope card, top left */
+  #letter { position: fixed; z-index: 3; left: 18px; top: 16px; width: 270px; padding: 5px; box-sizing: border-box; }
+  #letter .in { background: var(--card); border-radius: 3px; padding: 10px 14px 12px; position: relative; }
+  #letter small { display: block; font-size: 12px; color: var(--ink-2); letter-spacing: .2em; }
+  #letter b { display: block; font-size: 23px; margin: 4px 0 2px; letter-spacing: .04em; }
+  #letter span { font-size: 14px; color: #5a4636; }
+  #letter .stamp { position: absolute; right: 10px; top: 9px; width: 40px; height: 46px; display: grid; place-items: center; font-size: 22px; font-weight: 900; color: #fff8ea;
+                   border-radius: 2px; outline: 2px dashed rgba(255,248,234,.9); outline-offset: -4px; transform: rotate(4deg); box-shadow: 1px 2px 0 rgba(60,30,10,.4); }
+  /* postmarks: one per letter, top right */
+  #marks { position: fixed; z-index: 3; right: 18px; top: 16px; display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
+  #marks i { width: 30px; height: 30px; border-radius: 50%; border: 2px dashed rgba(107,74,50,.4); box-sizing: border-box; display: grid; place-items: center; font-style: normal; font-size: 15px; font-weight: 900; color: transparent; transition: transform .45s cubic-bezier(.3,2,.5,1); }
+  #marks i.on { border: 2.5px solid var(--red); color: var(--red); transform: rotate(-12deg) scale(1.08); background: rgba(207,74,58,.08); }
+  #marks time { font: 15px/1 Georgia, serif; color: var(--ink-2); margin-left: 6px; min-width: 38px; text-align: right; }
+  /* the off-screen pointer to the next pillar box */
+  #pointer { position: fixed; z-index: 3; width: 46px; height: 46px; margin: -23px 0 0 -23px; pointer-events: none; opacity: 0; transition: opacity .3s; display: grid; place-items: center; }
+  #pointer::before { content: ""; position: absolute; inset: 0; background: var(--green); border: 2px solid #1c4a36; border-radius: 50% 50% 50% 50% / 50% 50% 50% 50%; clip-path: polygon(0 12%, 62% 12%, 100% 50%, 62% 88%, 0 88%); transform: rotate(var(--a, 0rad)); box-shadow: 0 3px 8px rgba(0,0,0,.3); }
+  #pointer::after { content: attr(data-d); position: relative; font: 700 13px/1 Georgia, serif; color: #fff8ea; }
+  /* banners: a delivery, a new district */
+  #banner { position: fixed; z-index: 4; left: 50%; top: 22%; width: min(420px, calc(100vw - 40px)); margin-left: max(-210px, calc(-50vw + 20px)); padding: 6px; box-sizing: border-box; text-align: center; }
+  #banner .in { background: var(--card); padding: 16px 18px 18px; border-radius: 3px; }
+  #banner small { font-size: 13px; color: var(--ink-2); letter-spacing: .25em; }
+  #banner b { display: block; font-size: 34px; letter-spacing: .12em; margin-top: 6px; color: var(--green); }
+  #banner span { display: block; margin-top: 6px; font-size: 15px; color: #5a4636; }
+  /* the cover and the ending */
+  .sheet { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: rgba(60,40,24,.2); transition: opacity .5s; }
+  .sheet.gone { opacity: 0; pointer-events: none; }
+  .sheet .paper { width: min(440px, calc(100vw - 36px)); padding: 7px; box-sizing: border-box; text-align: center; transform-origin: 50% 100%; transition: transform .5s ease-in; }
+  .sheet.gone .paper { transform: perspective(800px) rotateX(80deg); }
+  .sheet .in { background: var(--card); border-radius: 3px; padding: 26px 26px 24px; }
+  .sheet h1 { margin: 0; font-size: 50px; letter-spacing: .16em; text-indent: .16em; color: var(--green); }
+  .sheet .sub { font: italic 15px/1.3 Georgia, serif; color: var(--ink-2); margin: 6px 0 16px; }
+  .sheet p { margin: 8px 0; font-size: 16px; line-height: 1.7; color: #4a382c; }
+  .sheet kbd { font: 13px/1 Georgia, serif; border: 1.5px solid var(--edge); border-bottom-width: 3px; border-radius: 4px; padding: 3px 7px; background: #fffaf0; margin: 0 1px; }
+  .btn { display: inline-block; margin-top: 16px; font: inherit; font-size: 20px; letter-spacing: .3em; text-indent: .3em; color: #fff8ea; background: var(--red); border: 1.5px solid #7a2018; border-radius: 5px; padding: 10px 26px; cursor: pointer;
+         box-shadow: inset 1px 1px 0 rgba(255,220,200,.35), 2px 4px 0 rgba(90,20,10,.5); transition: transform .2s cubic-bezier(.3,1.8,.5,1); }
+  .btn:hover { transform: translateY(-3px) rotate(-1deg); }
+  .sheet .loading { color: var(--ink-2); font-size: 14px; letter-spacing: .2em; margin-top: 18px; }
+  #end b { font-size: 34px; color: var(--red); letter-spacing: .1em; }
+  /* small controls and the touch stick */
+  #tools { position: fixed; z-index: 3; right: 18px; bottom: 16px; display: flex; gap: 8px; }
+  #tools button { font: inherit; font-size: 15px; width: 42px; height: 42px; cursor: pointer; color: var(--ink); padding: 0; }
+  #hint { position: fixed; z-index: 3; left: 50%; bottom: 20px; transform: translateX(-50%); font: italic 14px/1.3 Georgia, serif; color: #fff6e4; opacity: .9; text-shadow: 0 1px 3px #4a3020; pointer-events: none; transition: opacity 1s; white-space: nowrap; }
+  #stick { position: fixed; z-index: 3; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgba(246,239,220,.35); border: 2px solid rgba(107,74,50,.5); display: none; pointer-events: none; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: var(--green); border: 2px solid #1c4a36; box-shadow: 0 3px 6px rgba(0,0,0,.3); }
+  @media (max-width: 720px), (max-height: 520px) {
+    #letter { left: 8px; top: 8px; width: 210px; } #letter b { font-size: 18px; } #letter span { font-size: 12px; } #letter .stamp { width: 32px; height: 38px; font-size: 18px; }
+    #marks { right: 8px; top: 8px; padding: 6px 8px; gap: 5px; } #marks i { width: 22px; height: 22px; font-size: 11px; }
+    #hint { display: none; } #tools { right: 8px; bottom: 8px; }
+    .sheet h1 { font-size: 40px; } .sheet .in { padding: 18px 16px; } .sheet p { font-size: 14px; }
+  }
+  @media (max-width: 520px) { #marks time { display: none; } #letter { width: 180px; } }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "papercraft/": "./" } }</script>
+</head>
+<body>
+<section id="letter" class="paper airmail fold down"><div class="in"><small>手里的信 · 寄给</small><b id="l-to"></b><span id="l-where"></span><div class="stamp" id="l-stamp"></div></div></section>
+<section id="marks" class="paper fold down"><i>饼</i><i>花</i><i>茶</i><i>竹</i><i>灯</i><time id="hud-time">0:00</time></section>
+<div id="pointer"></div>
+<section id="banner" class="paper airmail fold down"><div class="in"><small id="b-small"></small><b id="b-big"></b><span id="b-note"></span></div></section>
+<div id="hint">方向键 / WASD 骑车 · 空格按铃 · M 静音</div>
+<div id="tools"><button class="paper" id="t-bell" title="按铃">铃</button><button class="paper" id="t-mute" title="音乐">乐</button></div>
+<div id="stick"><i></i></div>
+<div id="cover" class="sheet"><div class="paper airmail"><div class="in">
+  <h1>折纸邮差</h1><div class="sub">Paper Postman</div>
+  <p>纸做的小镇里有五封信要送。<br>路和房子会在你前方一张张折起来，<br>每送到一封，就打开一个新街区。</p>
+  <p><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 骑车　<kbd>空格</kbd> 按铃<br>手机：按住屏幕拖动</p>
+  <button class="btn" id="go" hidden>出发</button><div class="loading" id="loading">正在裁纸、印刷、折叠……</div>
+</div></div></div>
+<div id="end" class="sheet gone"><div class="paper airmail"><div class="in">
+  <h1 style="font-size:40px">全部送达</h1><div class="sub">all five letters delivered</div>
+  <p>用时 <b id="e-time"></b></p><p>天黑了，灯笼亮了，整座小镇都立起来了。<br>你可以继续在镇上骑车逛逛。</p>
+  <button class="btn" id="again">再送一次</button> <button class="btn" id="stay" style="background:var(--green);border-color:#1c4a36">逛逛</button>
+</div></div></div>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  const show = (el, on = true) => el.classList.toggle('down', !on);
+  const setLetter = (s) => { if (!s.letter) { show($('letter'), false); return; } $('l-to').textContent = s.letter.to; $('l-where').textContent = `${s.letter.where} · 找挂着“${s.letter.sign}”字招牌的店`; $('l-stamp').textContent = s.letter.sign; $('l-stamp').style.background = s.letter.col; };
+  let bannerT = 0;
+  const banner = (small, big, note, ms = 3200) => { $('b-small').textContent = small; $('b-big').textContent = big; $('b-note').textContent = note; show($('banner')); clearTimeout(bannerT); bannerT = setTimeout(() => show($('banner'), false), ms); };
+  const start = () => { $('cover').classList.add('gone'); window.__postman.begin(); show($('letter')); show($('marks')); setTimeout(() => { $('hint').style.opacity = 0; }, 9000); };
+  document.addEventListener('postman-ready', (e) => { $('loading').hidden = true; $('go').hidden = false; setLetter(e.detail); if (e.detail.auto) start(); });
+  $('go').addEventListener('click', start);
+  addEventListener('keydown', (e) => { if (!$('cover').classList.contains('gone') && !$('go').hidden && (e.code === 'Enter' || e.code === 'Space')) start(); });
+  document.addEventListener('postman-delivered', (e) => {
+    const s = e.detail; [...$('marks').children].forEach((m, i) => m.classList?.toggle('on', i < s.delivered));
+    show($('letter'), false); banner(`第 ${s.delivered} 封 · 送到了`, s.unlockedName, '新街区打开了，栏杆已经放下');
+    setTimeout(() => { setLetter(s); show($('letter')); }, 900);
+  });
+  document.addEventListener('postman-finished', (e) => {
+    [...$('marks').children].forEach((m) => m.classList?.add('on')); show($('letter'), false);
+    $('e-time').textContent = window.__postman.fmt(e.detail.time); setTimeout(() => $('end').classList.remove('gone'), 2600);
+  });
+  $('again').addEventListener('click', () => location.reload());
+  $('stay').addEventListener('click', () => $('end').classList.add('gone'));
+  $('t-bell').addEventListener('click', () => window.__postman.bell());
+  $('t-mute').addEventListener('click', (e) => { e.currentTarget.style.opacity = window.__postman.toggleMute() ? 0.45 : 1; });
+  // touch: press anywhere and drag, a stick appears under the thumb
+  const stick = $('stick'), knob = stick.firstElementChild; let sid = null, sx = 0, sy = 0;
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' || e.target.closest('button, .sheet:not(.gone)')) return; sid = e.pointerId; sx = e.clientX; sy = e.clientY; stick.style.display = 'block'; stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; knob.style.transform = ''; });
+  addEventListener('pointermove', (e) => { if (e.pointerId !== sid) return; const dx = e.clientX - sx, dy = e.clientY - sy, l = Math.hypot(dx, dy), k = Math.min(1, 40 / (l || 1)); knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`; window.__postman.steer(l > 12 ? dx : 0, l > 12 ? dy : 0); });
+  const up = (e) => { if (e.pointerId !== sid) return; sid = null; stick.style.display = 'none'; window.__postman.steer(0, 0); };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+</script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
